@@ -1,0 +1,20 @@
+{
+  "name": "olympus-bot",
+  "version": "1.0.0",
+  "description": "Olympus keeper and agent",
+  "main": "index.js",
+  "scripts": {
+    "wallets": "node setup.mjs",
+    "bot": "node bot.mjs both",
+    "deploy": "node deploy.mjs",
+    "e2e": "node e2e.mjs"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "MIT",
+  "type": "module",
+  "dependencies": {
+    "@nktkas/hyperliquid": "^0.33.3",
+    "viem": "^2.58.8"
+  }
+}
