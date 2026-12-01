@@ -15,4 +15,4 @@ console.log('\nSend about 0.05 HYPE on Elysium to each of these two addresses fo
 console.log('Next:');
 console.log('  1. On app.hyperliquid.xyz (your trading account) > More > API: create an API wallet, paste its key in bot/.env as HL_AGENT_KEY=...');
 console.log('  2. Create your vault in the Olympus app with the two addresses above, and paste the block it gives you in bot/.env');
-console.log('  3. Start the bot: 2-start-bot (Windows) or npm run bot');
+console.log('  3. Start the bot: 3-start-bot (Windows) or npm run bot');

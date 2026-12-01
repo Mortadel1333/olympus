@@ -37,6 +37,7 @@ Open an issue before a large change so we can agree on the approach.
 
 - One topic per pull request.
 - `forge test` and `npm run e2e 10` must pass.
+- `node dashboard.mjs --check` must pass if you touched `bot/dashboard.mjs` or `bot/ui/`.
 - Add or update tests for behaviour you change.
 - Do not commit `bot/.env`, keys, `contracts/out/`, `contracts/cache/` or `node_modules/`.
 - Keep the README accurate if you change setup or behaviour.

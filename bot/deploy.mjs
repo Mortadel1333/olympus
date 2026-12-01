@@ -77,5 +77,5 @@ if (cap) await call(vault, V, 'setDepositCap', [cap]);
 
 saveEnv({ VAULT: vault, FEED: feed, CORE_ACCOUNT: core, CHAIN_ID: 99901, ELYSIUM_RPC: RPC, HL_MAINNET: 1 });
 console.log(`\nDone. Vault ${EXPLORER}/address/${vault}`);
-console.log('Start the bot with 2-start-bot (Windows) or npm run bot.');
+console.log('Start the bot with 3-start-bot (Windows) or npm run bot.');
 rl.close();

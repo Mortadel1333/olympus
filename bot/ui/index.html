@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Olympus · local dashboard</title>
+<link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+<header>
+  <div class="brand"><span class="mark">Ω</span><span>OLYMPUS</span><small>local dashboard</small></div>
+  <div class="controls">
+    <select id="mode" aria-label="Bot mode">
+      <option value="both">Keeper + agent</option>
+      <option value="agent">Agent only</option>
+      <option value="keeper">Keeper only</option>
+    </select>
+    <button id="start" class="primary">Start</button>
+    <button id="stop" class="ghost" disabled>Stop</button>
+    <span id="pill" class="pill off">stopped</span>
+  </div>
+</header>
+
+<main>
+  <div id="banner" class="banner" hidden></div>
+
+  <section class="grid stats">
+    <article class="card stat">
+      <label>NAV</label>
+      <strong id="nav">—</strong>
+      <small>USDC</small>
+    </article>
+    <article class="card stat">
+      <label>Share price</label>
+      <strong id="share">—</strong>
+      <small id="idle">idle —</small>
+    </article>
+    <article class="card stat">
+      <label>Accepted orders</label>
+      <strong id="nonce">—</strong>
+      <small id="counters">this session —</small>
+    </article>
+    <article class="card stat">
+      <label>Vault state</label>
+      <strong id="vstate">—</strong>
+      <small id="uptime">not running</small>
+    </article>
+  </section>
+
+  <section class="grid two">
+    <article class="card">
+      <h2>Vault</h2>
+      <dl id="vault"></dl>
+    </article>
+    <article class="card">
+      <h2>Guardrails</h2>
+      <dl id="rails"></dl>
+    </article>
+  </section>
+
+  <section class="card feed-card">
+    <div class="card-head">
+      <h2>Live feed</h2>
+      <span class="hint">agent proposals, vault decisions, keeper fills</span>
+    </div>
+    <ul id="feed"><li class="empty">No activity yet. Start the bot.</li></ul>
+  </section>
+
+  <details class="card console">
+    <summary>Console</summary>
+    <pre id="console"></pre>
+  </details>
+</main>
+
+<script src="/app.js"></script>
+</body>
+</html>

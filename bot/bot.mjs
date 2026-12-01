@@ -20,6 +20,12 @@ const FEED_ABI = JSON.parse(fs.readFileSync(new URL('./abi-KeeperFeedReader.json
 const env = process.env;
 const log = (who, ...a) => console.log(new Date().toISOString().slice(11, 23), who.padEnd(6), ...a);
 
+// Machine-readable events for the local dashboard (dashboard.mjs). Off by default so the CLI stays clean.
+const EVENTS = process.env.OLYMPUS_EVENTS === '1';
+const emit = (type, data = {}) => {
+  if (EVENTS) console.log('@@OLYMPUS@@' + JSON.stringify({ type, at: Date.now(), ...data }));
+};
+
 export const elysiumTestnet = defineChain({
   id: Number(env.CHAIN_ID || 99801), name: Number(env.CHAIN_ID || 99801) === 99901 ? 'Elysium' : 'Elysium Testnet',
   nativeCurrency: { name: 'HYPE', symbol: 'HYPE', decimals: 18 },
@@ -82,8 +88,11 @@ export async function startKeeper(ctx, { key = env.KEEPER_KEY, every = Number(en
           done.add(id);
           const m = MARKETS[ev.args.asset];
           const cloid = keccak256(encodePacked(['address', 'uint256'], [ctx.vault, id])).slice(0, 34);
-          const r = await ctx.core.place({ coin: m.coin, isBuy: ev.args.isBuy, px: fromE8(ev.args.limitPx), sz: fromE8(ev.args.sz), reduceOnly: ev.args.reduceOnly, tif: TIF[ev.args.tif], cloid });
-          log('keeper', `#${id} ${ev.args.isBuy ? 'BUY ' : 'SELL'} ${fromE8(ev.args.sz)} ${m.coin} @ ${fromE8(ev.args.limitPx).toFixed(2)} -> ${r.status}${r.error ? ' (' + r.error + ')' : ''}`);
+          const sz = fromE8(ev.args.sz);
+          const px = fromE8(ev.args.limitPx);
+          const r = await ctx.core.place({ coin: m.coin, isBuy: ev.args.isBuy, px, sz, reduceOnly: ev.args.reduceOnly, tif: TIF[ev.args.tif], cloid });
+          log('keeper', `#${id} ${ev.args.isBuy ? 'BUY ' : 'SELL'} ${sz} ${m.coin} @ ${px.toFixed(2)} -> ${r.status}${r.error ? ' (' + r.error + ')' : ''}`);
+          emit('order', { id: Number(id), side: ev.args.isBuy ? 'BUY' : 'SELL', coin: m.coin, sz, px, status: r.status, error: r.error || null, filled: r.filledSz || 0, avgPx: r.avgPx || 0 });
           if (r.status !== 'resting') await send(ctx.vault, VAULT_ABI, 'reportResult', [id, STATUS[r.status], toE8(r.filledSz), toE8(r.avgPx)]);
         }
         if (ev.eventName === 'CancelIntent') {
@@ -91,6 +100,7 @@ export async function startKeeper(ctx, { key = env.KEEPER_KEY, every = Number(en
           const cloid = keccak256(encodePacked(['address', 'uint256'], [ctx.vault, id])).slice(0, 34);
           await ctx.core.cancel({ coin: m.coin, cloid });
           await send(ctx.vault, VAULT_ABI, 'reportResult', [id, STATUS.cancelled, 0n, 0n]);
+          emit('cancelled', { id: Number(id), coin: m.coin });
         }
       }
     }
@@ -99,10 +109,11 @@ export async function startKeeper(ctx, { key = env.KEEPER_KEY, every = Number(en
   }
 
   const loop = async () => {
-    try { await cycle(); } catch (e) { log('keeper', 'error:', reason(e)); }
+    try { await cycle(); } catch (e) { log('keeper', 'error:', reason(e)); emit('error', { role: 'keeper', message: reason(e) }); }
     if (!once) setTimeout(loop, every);
   };
   log('keeper', `running on ${ctx.core.name}, every ${every} ms`);
+  emit('ready', { role: 'keeper', core: ctx.core.name, every });
   await loop();
 }
 
@@ -130,6 +141,7 @@ export async function startAgent(ctx, { key = env.AGENT_KEY, every = Number(env.
   const opened = {};
   async function cycle() {
     const nav = Number(await ctx.pub.readContract({ address: ctx.vault, abi: VAULT_ABI, functionName: 'totalAssets' })) / 1e6;
+    emit('nav', { nav });
     const acct = await ctx.core.account(ctx.coreAccount);
     for (const [id, m] of Object.entries(MARKETS)) {
       const book = await ctx.core.book(m.coin, 10);
@@ -146,17 +158,20 @@ export async function startAgent(ctx, { key = env.AGENT_KEY, every = Number(env.
           args: [Number(id), isBuy, toE8(limit), toE8(sz), d.action === 'close', 1] });
         await ctx.pub.waitForTransactionReceipt({ hash: await w.writeContract(request) });
         log('agent', `${d.action} ${isBuy ? 'BUY' : 'SELL'} ${sz} ${m.coin}: ${d.why}`);
+        emit('proposed', { action: d.action, side: isBuy ? 'BUY' : 'SELL', coin: m.coin, sz, why: d.why });
         opened[m.coin] = d.action === 'open' ? Date.now() : 0;
       } catch (e) {
         log('agent', `refused by the vault: ${reason(e)} (${d.action} ${m.coin})`);
+        emit('refused', { action: d.action, coin: m.coin, reason: reason(e) });
       }
     }
   }
   const loop = async () => {
-    try { await cycle(); } catch (e) { log('agent', 'error:', reason(e)); }
+    try { await cycle(); } catch (e) { log('agent', 'error:', reason(e)); emit('error', { role: 'agent', message: reason(e) }); }
     if (!once) setTimeout(loop, every);
   };
   log('agent', `running, every ${every} ms`);
+  emit('ready', { role: 'agent', every });
   await loop();
 }
 

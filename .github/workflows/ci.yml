@@ -45,3 +45,7 @@ jobs:
       - name: Bot end-to-end
         working-directory: bot
         run: node e2e.mjs 5
+
+      - name: Dashboard check
+        working-directory: bot
+        run: node dashboard.mjs --check
