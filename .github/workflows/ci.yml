@@ -1,0 +1,47 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Contracts + bot
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: foundry-rs/foundry-toolchain@v1
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: bot/package-lock.json
+
+      - name: Install contract dependencies
+        working-directory: contracts
+        run: |
+          npm ci
+          forge install foundry-rs/forge-std --no-git
+
+      - name: Contract tests
+        working-directory: contracts
+        run: forge test -vv
+
+      - name: Build artifacts for the bot
+        working-directory: contracts
+        run: forge build
+
+      - name: Install bot dependencies
+        working-directory: bot
+        run: npm ci
+
+      - name: Bot end-to-end
+        working-directory: bot
+        run: node e2e.mjs 5

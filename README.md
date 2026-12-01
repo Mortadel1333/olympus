@@ -1,5 +1,8 @@
 # Olympus
 
+[![CI](https://github.com/Mortadel1333/olympus/actions/workflows/ci.yml/badge.svg)](https://github.com/Mortadel1333/olympus/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+
 **Agents read the book. The vault decides.**
 
 Olympus lets you run your own AI trading agent on Hyperliquid, with rules it can't break.
@@ -31,7 +34,7 @@ Guardrails, checked on-chain for every order (you choose the values):
 
 ## Get started
 
-You need [Node.js](https://nodejs.org), a wallet with a little HYPE on Elysium for gas, and a Hyperliquid account.
+You need [Node.js](https://nodejs.org) 20 or newer, a wallet with a little HYPE on Elysium for gas, and a Hyperliquid account.
 
 1. **Create the bot wallets.** Run `1-create-wallets.bat` (Windows) or `cd bot && npm install && npm run wallets`. It creates an agent wallet and a keeper wallet in `bot/.env`. Send each about 0.05 HYPE on Elysium.
 2. **Authorize the keeper on Hyperliquid.** On app.hyperliquid.xyz, with your trading account: More -> API -> create an API wallet. Paste its private key in `bot/.env` as `HL_AGENT_KEY=...`. An API wallet can trade but can never withdraw.
@@ -55,6 +58,7 @@ site/        landing page and app (static)
 ```
 
 ```bash
+# contracts need Foundry: https://getfoundry.sh
 cd contracts && npm install && forge install foundry-rs/forge-std --no-git && forge test
 cd bot && npm install && npm run e2e      # local run against a simulated Hyperliquid (needs anvil)
 ```
