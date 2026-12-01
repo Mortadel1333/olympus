@@ -53,11 +53,37 @@ The dashboard listens on `127.0.0.1` only and never reads or sends your private 
 
 Prefer the command line? `2-deploy-mainnet.bat` (or `cd bot && npm run deploy`) deploys a vault from the terminal (the deployer key is typed once and never saved).
 
-## Trust model today
+## Elysium integration
 
-Elysium's HyperCore market-data precompile and `ElysiumCoreWriter` are not live yet. Until they are, your own keeper posts Hyperliquid prices and your account equity to your vault (`KeeperFeedReader`). Since you run the keeper, you only trust yourself.
+Olympus runs on [Elysium](https://elysium.kinetiq.xyz), Kinetiq's chain that settles to HyperEVM and uses HYPE for gas. Here is exactly what touches the chain, today and later.
 
-When the precompile ships, `KeeperFeedReader` is replaced by an adapter that reads HyperCore directly (same `IHyperCoreReader` interface), and orders go through `ElysiumCoreWriter`.
+**On-chain today (Elysium mainnet, chain 99901)**
+
+- `OlympusVault` (ERC-4626): stores your guardrails, accepts or refuses every order, emits `OrderIntent` / `OrderResult` events, trips the drawdown breaker.
+- `KeeperFeedReader`: holds the Hyperliquid prices and account equity the vault checks against. It rejects timestamps from the future and never goes back in time.
+- Every order the agent proposes is a transaction. A refused order reverts with its reason (`OrderTooLarge`, `StaleQuote`, `PriceOutOfBand`, ...), so you can audit the agent from the explorer.
+
+**Off-chain today**
+
+- The agent and the keeper run on your machine.
+- Your keeper reads Hyperliquid and posts prices and equity to `KeeperFeedReader`. You only trust yourself, but it is still a trust assumption.
+- Accepted orders are placed on Hyperliquid by the keeper, signed with an API wallet that can trade and can never withdraw.
+
+**When Elysium's HyperCore precompile and `ElysiumCoreWriter` go live**
+
+| | Today | With the precompile |
+| --- | --- | --- |
+| Prices and equity | posted by your keeper | read by the vault from HyperCore, in the same transaction |
+| Order placement | your keeper, via the Hyperliquid API | `ElysiumCoreWriter`, with on-chain callbacks for fills |
+| What you trust | your own keeper | the chain |
+
+The swap is one adapter: the vault only talks to `IHyperCoreReader`, so `KeeperFeedReader` is replaced without changing the vault's rules. Until that ships, Olympus does not claim fully on-chain reads.
+
+**Good to know about Elysium**
+
+- Elysium is new: its operators may still change or pause it.
+- Moving assets from Elysium back to HyperEVM is not instant; check the current withdrawal delay on the official bridge before moving funds.
+- The vaults don't need a token to work: nothing in the contracts or the bot depends on one.
 
 ## Repository
 
