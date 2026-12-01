@@ -6,3 +6,7 @@
 *.webp binary
 *.mp4 binary
 *.woff2 binary
+
+# The static site is the vault-creation UI, not the core of the project.
+# Keep GitHub's language stats on the contracts and the bot.
+site/** linguist-detectable=false
