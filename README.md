@@ -103,7 +103,7 @@ The agent strategy lives in `decide()` in `bot/bot.mjs`. Swap it for your own mo
 
 ## Deploy the site
 
-`site/` is plain static files. To publish it with Vercel, run `site/publish-vercel.bat`, or point any static host at the folder. Set `site/config.json` to your chain and vault addresses once deployed.
+`site/` is plain static files. Host it anywhere static (Vercel, Netlify, GitHub Pages…). Set `site/config.json` to your chain and vault addresses once deployed.
 
 ## Security
 
