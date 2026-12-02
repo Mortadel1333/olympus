@@ -15,6 +15,30 @@ Nobody else holds your money. Not even us.
 
 > **Open-source beta, not audited.** Start small and only trade what you can afford to lose.
 
+Site: [enterolympus.fun](https://www.enterolympus.fun) · X: [@Olympus_Ely](https://x.com/Olympus_Ely)
+
+## See it refuse, in one command
+
+No wallet, no funds: a local chain and a simulated HyperCore.
+
+```bash
+cd contracts && forge build && cd ../bot && npm install && npm run demo
+```
+
+```
+✓ accepted  BUY  0.005 BTC @ 100010   within every law                   → OrderIntent #1
+✕ refused   BUY  0.005 BTC @ 100690   price 0.73% above the mid          → PriceOutOfBand
+✕ refused   BUY  0.02 BTC @ 99960     about 20% of NAV in one order      → OrderTooLarge
+✕ refused   BUY  0.1 ETH @ 3500       a market you did not allow         → AssetNotAllowed
+✕ refused   BUY  0.005 BTC @ 99960    quote is 11 s old                  → StaleQuote
+✕ refused   BUY  0.005 BTC @ 99935    account down 13%: breaker tripped  → IsHalted
+
+keeper  intent #1 → HyperCore  cloid 0x5623…2e9f  filled
+execution audit: 1 approval, 1 order, matched. Rogue order injected → flagged.
+```
+
+Every refusal is a real revert from `OlympusVault.submitOrder`, with the contract's own error. Windows: `scripts/windows/5-demo.bat`.
+
 ## How it works
 
 ```mermaid
@@ -138,6 +162,7 @@ It flags orders with no matching approval, and orders bigger or more aggressive 
 | Invariants | 9 properties fuzzed over random orders, prices, equity moves, deposits and withdrawals: no accepted order ever breaks size, exposure, band, freshness, market or breaker rules; the agent never holds funds; NAV accounting holds | `forge test --match-contract Invariant` |
 | Static analysis | Slither, no medium or high findings | CI |
 | End to end | local chain + simulated HyperCore: deploy, fund, trade, audit, inject a rogue order | `cd bot && npm run e2e 30` |
+| Guided demo | one accepted order, one refusal per law with its revert reason, keeper execution, audit and a rogue order | `cd bot && npm run demo` |
 
 All of it runs on every push.
 
@@ -145,7 +170,7 @@ All of it runs on every push.
 
 ```
 contracts/         Foundry: OlympusVault (ERC-4626), KeeperFeedReader, unit and invariant tests
-bot/               keeper, agent, local dashboard, execution audit, wallet setup, CLI deploy
+bot/               keeper, agent, local dashboard, execution audit, guided demo, wallet setup, CLI deploy
 scripts/windows/   double-click helpers for the bot commands
 THREAT_MODEL.md    who can do what, what is defended, what is still trusted
 ```

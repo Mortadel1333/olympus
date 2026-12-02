@@ -46,6 +46,10 @@ jobs:
         working-directory: bot
         run: node e2e.mjs 5
 
+      - name: Guided demo (one order accepted, five refused, rogue order caught)
+        working-directory: bot
+        run: node demo.mjs
+
       - name: Dashboard check
         working-directory: bot
         run: node dashboard.mjs --check

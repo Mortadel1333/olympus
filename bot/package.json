@@ -8,6 +8,7 @@
     "deploy": "node deploy.mjs",
     "dashboard": "node dashboard.mjs --open",
     "e2e": "node e2e.mjs",
+    "demo": "node demo.mjs",
     "verify": "node verify.mjs"
   },
   "keywords": [
