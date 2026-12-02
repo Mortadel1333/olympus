@@ -9,6 +9,7 @@ import { createPublicClient, createWalletClient, http, parseUnits } from 'viem';
 import { privateKeyToAccount } from 'viem/accounts';
 import { elysiumTestnet, makeCtx, startKeeper, startAgent } from './bot.mjs';
 import { mockCore } from './core.mjs';
+import { auditExecution, printAudit } from './verify.mjs';
 
 const SECONDS = Number(process.argv[2] || 40);
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -30,6 +31,7 @@ const kw = createWalletClient({ account: keeper, chain, transport: http() });
 const deploy = async (a, args) => (await pub.waitForTransactionReceipt({ hash: await ow.deployContract({ abi: a.abi, bytecode: a.bytecode.object, args }) })).contractAddress;
 const call = async (w, address, abi, functionName, args) => pub.waitForTransactionReceipt({ hash: await w.writeContract({ address, abi, functionName, args }) });
 
+let exitCode = 1;
 try {
   // a 6-decimals USDC stand-in, compiled from the test file
   const usdcArt = art('OlympusVault.t.sol', 'USDC');
@@ -63,6 +65,19 @@ try {
   const nav = Number(await pub.readContract({ address: vault, abi: vaultArt.abi, functionName: 'totalAssets' })) / 1e6;
   const sp = Number(await pub.readContract({ address: vault, abi: vaultArt.abi, functionName: 'sharePrice' })) / 1e12;
   console.log(`\norders proposed and accepted: ${nonce}   NAV: ${nav.toFixed(2)} USDC   share price: ${sp.toFixed(6)}`);
+
+  // Execution audit: every order on the (simulated) HyperCore account must map to a vault approval.
+  console.log('\nexecution audit');
+  const clean = await auditExecution({ pub, vault, core, coreAccount: coreAcct.address });
+  if (!printAudit(clean)) throw new Error('audit failed on an honest keeper');
+  // A rogue order placed straight on the account, without going through the vault, must be caught.
+  await core.place({ coin: 'BTC', isBuy: true, px: 1e9, sz: 0.5, reduceOnly: false, cloid: '0x' + 'ab'.repeat(16) });
+  const rogue = await auditExecution({ pub, vault, core, coreAccount: coreAcct.address });
+  if (rogue.unapproved.length !== 1) throw new Error('audit missed an unapproved order');
+  console.log('rogue order injected: caught by the audit ✓');
+  exitCode = 0;
+} catch (e) {
+  console.error(e); exitCode = 1;
 } finally {
-  anvil.kill(); setTimeout(() => process.exit(0), 300);
+  anvil.kill(); setTimeout(() => process.exit(exitCode), 300);
 }

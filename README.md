@@ -17,6 +17,26 @@ Nobody else holds your money. Not even us.
 
 ## How it works
 
+```mermaid
+sequenceDiagram
+    autonumber
+    participant A as Agent (your machine)
+    participant V as OlympusVault (Elysium)
+    participant K as Keeper (your machine)
+    participant H as HyperCore (Hyperliquid)
+    K->>V: post quotes and equity (KeeperFeedReader)
+    A->>H: read the order book
+    A->>V: submitOrder(asset, side, px, size)
+    alt breaks a rule
+        V-->>A: revert OrderTooLarge / PriceOutOfBand / StaleQuote / ...
+    else passes every rule
+        V-->>K: event OrderIntent(nonce, ...)
+        K->>H: place order, cloid = keccak(vault, nonce), signed by a trade-only API wallet
+        H-->>K: fill
+        K->>V: reportResult(nonce, filled, avgPx)
+    end
+```
+
 | Role | Can | Cannot |
 | --- | --- | --- |
 | **Agent** (your bot) | read Hyperliquid books, propose orders to your vault | hold or move funds |
@@ -36,14 +56,15 @@ Guardrails, checked on-chain for every order (you choose the values):
 
 You need [Node.js](https://nodejs.org) 20 or newer, a wallet with a little HYPE on Elysium for gas, and a Hyperliquid account.
 
-1. **Create the bot wallets.** Run `1-create-wallets.bat` (Windows) or `cd bot && npm install && npm run wallets`. It creates an agent wallet and a keeper wallet in `bot/.env`. Send each about 0.05 HYPE on Elysium.
+1. **Create the bot wallets.** `cd bot && npm install && npm run wallets` (Windows: `scripts/windows/1-create-wallets.bat`). It creates an agent wallet and a keeper wallet in `bot/.env`. Send each about 0.05 HYPE on Elysium.
 2. **Authorize the keeper on Hyperliquid.** On app.hyperliquid.xyz, with your trading account: More -> API -> create an API wallet. Paste its private key in `bot/.env` as `HL_AGENT_KEY=...`. An API wallet can trade but can never withdraw.
-3. **Create your vault.** Open the Olympus app -> *Create your vault*, connect your wallet, paste the agent and keeper addresses, pick your guardrails, deploy. Paste the block it gives you (`VAULT`, `FEED`, `CORE_ACCOUNT`) in `bot/.env`.
-4. **Start the bot.** Run `3-start-bot.bat` or `npm run bot`. Keep it running.
+3. **Deploy your vault.** `npm run deploy` (Windows: `scripts/windows/2-deploy-mainnet.bat`). It checks the USDC address on-chain, shows everything it will deploy, and waits for you to type `DEPLOY`. Your deployer key is typed once and never saved. The vault and feed addresses are written to `bot/.env`.
+4. **Start the bot.** `npm run bot` (Windows: `scripts/windows/3-start-bot.bat`). Keep it running.
+5. **Audit it.** `npm run verify` checks that every order on your Hyperliquid account was approved by your vault (see below).
 
 ### Local dashboard
 
-Prefer buttons to a terminal? Run `4-dashboard.bat` (Windows) or `cd bot && npm run dashboard`, then open http://127.0.0.1:4200. From there you can:
+Prefer buttons to a terminal? `cd bot && npm run dashboard` (Windows: `scripts/windows/4-dashboard.bat`), then open http://127.0.0.1:4200. From there you can:
 
 - start and stop the bot (keeper + agent, or either one alone)
 - watch NAV, share price and the vault's guardrails live
@@ -51,7 +72,6 @@ Prefer buttons to a terminal? Run `4-dashboard.bat` (Windows) or `cd bot && npm 
 
 The dashboard listens on `127.0.0.1` only and never reads or sends your private keys. It is a local UI over the same `bot.mjs`, not a hosted service.
 
-Prefer the command line? `2-deploy-mainnet.bat` (or `cd bot && npm run deploy`) deploys a vault from the terminal (the deployer key is typed once and never saved).
 
 ## Elysium integration
 
@@ -85,27 +105,60 @@ The swap is one adapter: the vault only talks to `IHyperCoreReader`, so `KeeperF
 - Moving assets from Elysium back to HyperEVM is not instant; check the current withdrawal delay on the official bridge before moving funds.
 - The vaults don't need a token to work: nothing in the contracts or the bot depends on one.
 
+## Write your own agent
+
+The strategy is one function, `decide()` in `bot/bot.mjs`. It gets the order book, your position and the vault's NAV, and returns what it wants to do:
+
+```js
+export function decide({ book, position, heldFor, nav, px }) {
+  // book: { bids: [{ px, sz }], asks: [{ px, sz }] } from HyperCore
+  // return { action: 'open', isBuy, sz, why } | { action: 'close', why } | { action: 'hold' } | { action: 'wait' }
+}
+```
+
+Replace it with an LLM call, a model, anything. You don't have to make it safe: whatever it decides goes through your vault, and the vault refuses anything outside your guardrails.
+
+## Verify execution
+
+Every order the vault accepts emits `OrderIntent(nonce, ...)`, and the keeper tags the HyperCore order with `cloid = keccak256(vault, nonce)[:16]`. So any order on your trading account can be traced back to the approval it claims.
+
+```bash
+cd bot && npm run verify
+# approvals on Elysium: 41   orders on HyperCore: 41   matched: 41
+# OK: every order on the account was approved by the vault.
+```
+
+It flags orders with no matching approval, and orders bigger or more aggressive than what was approved. The end-to-end test injects a rogue order and checks that the audit catches it.
+
+## Testing
+
+| Layer | What | Command |
+| --- | --- | --- |
+| Unit | 18 tests: guardrails, NAV, rate limit, breaker, idempotent reports, share inflation, stale data | `cd contracts && forge test` |
+| Invariants | 9 properties fuzzed over random orders, prices, equity moves, deposits and withdrawals: no accepted order ever breaks size, exposure, band, freshness, market or breaker rules; the agent never holds funds; NAV accounting holds | `forge test --match-contract Invariant` |
+| Static analysis | Slither, no medium or high findings | CI |
+| End to end | local chain + simulated HyperCore: deploy, fund, trade, audit, inject a rogue order | `cd bot && npm run e2e 30` |
+
+All of it runs on every push.
+
 ## Repository
 
 ```
-contracts/   Foundry: OlympusVault (ERC-4626), KeeperFeedReader, tests
-bot/         keeper + agent (Node, viem, @nktkas/hyperliquid), local dashboard, wallet setup, CLI deploy
-site/        landing page and app (static)
+contracts/         Foundry: OlympusVault (ERC-4626), KeeperFeedReader, unit and invariant tests
+bot/               keeper, agent, local dashboard, execution audit, wallet setup, CLI deploy
+scripts/windows/   double-click helpers for the bot commands
+THREAT_MODEL.md    who can do what, what is defended, what is still trusted
 ```
 
 ```bash
 # contracts need Foundry: https://getfoundry.sh
 cd contracts && npm install && forge install foundry-rs/forge-std --no-git && forge test
-cd bot && npm install && npm run e2e      # local run against a simulated Hyperliquid (needs anvil)
+cd bot && npm install && npm run e2e      # needs anvil
 ```
 
-The agent strategy lives in `decide()` in `bot/bot.mjs`. Swap it for your own model: the vault's guardrails apply whatever it decides.
-
-## Deploy the site
-
-`site/` is plain static files. Host it anywhere static (Vercel, Netlify, GitHub Pages…). Set `site/config.json` to your chain and vault addresses once deployed.
-
 ## Security
+
+Read [THREAT_MODEL.md](THREAT_MODEL.md) for the full picture.
 
 - Never commit `bot/.env`. It holds private keys. It is git-ignored.
 - The keeper key can trade but not withdraw. Keep it on the machine that runs the bot.

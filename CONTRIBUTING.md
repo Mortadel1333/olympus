@@ -27,7 +27,7 @@ npm run e2e 10        # needs anvil, runs against a local simulated Hyperliquid
 
 - Guardrail logic and tests in `contracts/`.
 - Order construction, reconciliation and key handling in `bot/`.
-- Vault creation and wallet flow in `site/`.
+- The execution audit in `bot/verify.mjs`.
 - The agent strategy lives in `decide()` in `bot/bot.mjs`. It is meant to be
   replaced; changes there are welcome but say what the strategy assumes.
 
@@ -36,7 +36,7 @@ Open an issue before a large change so we can agree on the approach.
 ## Pull requests
 
 - One topic per pull request.
-- `forge test` and `npm run e2e 10` must pass.
+- `forge test` (unit + invariants) and `npm run e2e 10` must pass, and Slither must stay clean.
 - `node dashboard.mjs --check` must pass if you touched `bot/dashboard.mjs` or `bot/ui/`.
 - Add or update tests for behaviour you change.
 - Do not commit `bot/.env`, keys, `contracts/out/`, `contracts/cache/` or `node_modules/`.

@@ -52,6 +52,11 @@ export function realCore({ testnet = true, agentKey } = {}) {
       const m = await hlIndex(coin);
       await exchange.cancelByCloid({ cancels: [{ asset: m.i, cloid }] });
     },
+    // Every order HyperCore has seen on this account (most recent first), with its client order id.
+    async history(user) {
+      const h = await info.historicalOrders({ user });
+      return h.map(({ order: o }) => ({ coin: o.coin, isBuy: o.side === 'B', px: Number(o.limitPx), sz: Number(o.origSz), cloid: o.cloid || null, time: Math.floor(o.timestamp / 1000) }));
+    },
   };
 }
 
@@ -61,6 +66,7 @@ export function mockCore({ equity = 10_000, seed = 7 } = {}) {
   const mid = { BTC: 100_000, ETH: 3_500 };
   const pos = { BTC: 0, ETH: 0 };
   let cash = equity;
+  const placed = [];
   const tick = () => { for (const c in mid) mid[c] *= 1 + (rnd() - 0.5) * 0.0008; };
   const levels = (c, dir) => Array.from({ length: 10 }, (_, i) => ({ px: mid[c] * (1 + dir * (0.00005 + i * 0.0001)), sz: +(rnd() * (c === 'BTC' ? 2 : 20)).toFixed(4) }));
   const eq = () => cash + Object.keys(pos).reduce((a, c) => a + pos[c] * mid[c], 0);
@@ -72,7 +78,8 @@ export function mockCore({ equity = 10_000, seed = 7 } = {}) {
       const gross = Object.keys(pos).reduce((a, c) => a + Math.abs(pos[c]) * mid[c], 0);
       return { equity: eq(), gross, positions: { ...pos }, time: Math.floor(Date.now() / 1000) };
     },
-    async place({ coin, isBuy, px, sz, reduceOnly }) {
+    async place({ coin, isBuy, px, sz, reduceOnly, cloid }) {
+      placed.push({ coin, isBuy, px, sz, cloid: cloid || null, time: Math.floor(Date.now() / 1000) });
       const touch = isBuy ? mid[coin] * 1.00005 : mid[coin] * 0.99995;
       if (isBuy ? px < touch : px > touch) return { status: 'rejected', error: 'IOC not marketable', filledSz: 0, avgPx: 0 };
       let q = sz;
@@ -82,5 +89,6 @@ export function mockCore({ equity = 10_000, seed = 7 } = {}) {
       return { status: 'filled', filledSz: q, avgPx: touch };
     },
     async cancel() {},
+    async history() { return [...placed].reverse(); },
   };
 }

@@ -49,3 +49,26 @@ jobs:
       - name: Dashboard check
         working-directory: bot
         run: node dashboard.mjs --check
+
+  slither:
+    name: Static analysis (Slither)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: foundry-rs/foundry-toolchain@v1
+
+      - name: Install contract dependencies
+        working-directory: contracts
+        run: |
+          npm ci
+          forge install foundry-rs/forge-std --no-git
+
+      - uses: crytic/slither-action@v0.4.1
+        with:
+          target: contracts
+          slither-args: --filter-paths "node_modules|lib|test" --exclude-informational --exclude-low
+          fail-on: medium

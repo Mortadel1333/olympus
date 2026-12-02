@@ -154,6 +154,7 @@ contract OlympusVault is ERC4626, Ownable2Step, ReentrancyGuard {
 
     /// Idle USDC here + USDC on its way to HyperCore + the HyperCore account's equity (never below zero).
     function totalAssets() public view override returns (uint256) {
+        // slither-disable-next-line unused-return
         (int256 equity,,) = reader.account(coreAccount);
         uint256 core = equity > 0 ? uint256(equity) : 0;
         return IERC20(asset()).balanceOf(address(this)) + inTransit + core;
@@ -171,6 +172,7 @@ contract OlympusVault is ERC4626, Ownable2Step, ReentrancyGuard {
     function _decimalsOffset() internal pure override returns (uint8) { return 6; }
 
     function _requireFreshAccount() internal view {
+        // slither-disable-next-line unused-return
         (,, uint64 at) = reader.account(coreAccount);
         // A vault that has never sent capital to HyperCore has nothing to price there.
         if (at == 0 && inTransit == 0) return;
@@ -201,6 +203,7 @@ contract OlympusVault is ERC4626, Ownable2Step, ReentrancyGuard {
     }
     function maxMint(address r) public view override returns (uint256) {
         uint256 room = maxDeposit(r);
+        // slither-disable-next-line incorrect-equality
         return room == type(uint256).max ? type(uint256).max : convertToShares(room);
     }
 
@@ -215,6 +218,7 @@ contract OlympusVault is ERC4626, Ownable2Step, ReentrancyGuard {
 
     function _deposit(address caller, address receiver, uint256 assets, uint256 shares) internal override nonReentrant {
         if (paused) revert IsPaused();
+        // slither-disable-next-line incorrect-equality
         if (shares == 0) revert ZeroShares(); // never take a deposit for nothing (donation griefing)
         _requireFreshAccount();
         super._deposit(caller, receiver, assets, shares);
@@ -258,11 +262,10 @@ contract OlympusVault is ERC4626, Ownable2Step, ReentrancyGuard {
         Guardrails memory r = rails;
         (uint64 bid, uint64 ask, uint64 qAt) = reader.bbo(asset_);
         if (qAt == 0 || block.timestamp > qAt + r.maxQuoteAge) revert StaleQuote();
-        uint256 mid = (uint256(bid) + uint256(ask)) / 2;
-        uint256 band = mid * r.maxSlippageBps / 10_000;
-        if (limitPx > mid + band || limitPx + band < mid) revert PriceOutOfBand();
+        _checkBand(bid, ask, limitPx, r.maxSlippageBps);
 
         if (!reduceOnly) {
+            // slither-disable-next-line unused-return
             (, uint256 gross, uint64 aAt) = reader.account(coreAccount);
             if (block.timestamp > aAt + r.maxAccountAge) revert StaleAccount();
             uint256 nav = totalAssets();
@@ -292,6 +295,15 @@ contract OlympusVault is ERC4626, Ownable2Step, ReentrancyGuard {
         o.filledSz = filledSz;
         o.avgPx = avgPx;
         emit OrderResult(id, status, filledSz, avgPx);
+    }
+
+    /// Limit price must sit within the band around the HyperCore mid. Compared in units of 2x price so the
+    /// mid is never rounded before the band is applied.
+    function _checkBand(uint64 bid, uint64 ask, uint64 limitPx, uint16 maxSlippageBps) internal pure {
+        uint256 mid2 = uint256(bid) + uint256(ask);
+        uint256 band2 = mid2 * maxSlippageBps / 10_000;
+        uint256 px2 = uint256(limitPx) * 2;
+        if (px2 > mid2 + band2 || px2 + band2 < mid2) revert PriceOutOfBand();
     }
 
     function _rateLimit() internal {

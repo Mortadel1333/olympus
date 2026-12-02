@@ -1,7 +1,7 @@
 # Security
 
 Olympus moves real money on Hyperliquid. Treat every report seriously, including
-reports about the bot, the contracts and the site.
+reports about the bot and the contracts. See [THREAT_MODEL.md](THREAT_MODEL.md) for what is defended and what is still trusted.
 
 ## Reporting a vulnerability
 
@@ -26,7 +26,7 @@ In scope:
 
 - `contracts/` — `OlympusVault`, `KeeperFeedReader`, deployment script
 - `bot/` — keeper, agent, key handling, order construction
-- `site/` — wallet connection, vault creation flow
+- `bot/verify.mjs` — the execution audit
 
 Out of scope:
 

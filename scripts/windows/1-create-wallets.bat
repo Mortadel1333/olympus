@@ -1,5 +1,5 @@
 @echo off
-cd /d "%~dp0bot"
+cd /d "%~dp0..\..\bot"
 echo Installing (first time only)...
 call npm install --silent || goto :fail
 node setup.mjs || goto :fail
